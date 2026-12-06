@@ -1,0 +1,274 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered security portal user account with RBAC role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 120 },
+        "department": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "jobTitle": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["admin", "user"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "department", "jobTitle", "role", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Authoritative admin capability marker keyed by user UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grantedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "MonitoredSystem": {
+      "title": "MonitoredSystem",
+      "description": "Enterprise application or infrastructure system tracked for OWASP compliance.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "enum": ["sentinel-default"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "owner": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "environment": { "type": "string", "enum": ["Production", "Staging", "Internal"] },
+        "criticality": { "type": "string", "enum": ["Tier 1", "Tier 2", "Tier 3"] },
+        "lastAuditDate": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "repoOrEndpoint": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "name", "owner", "environment", "criticality", "lastAuditDate", "repoOrEndpoint", "updatedAt"]
+    },
+    "SystemAssessment": {
+      "title": "SystemAssessment",
+      "description": "Compliance assessment cell mapping a system and OWASP category.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "enum": ["sentinel-default"] },
+        "systemId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "categoryShortCode": { "type": "string", "minLength": 2, "maxLength": 10 },
+        "cycle": { "type": "string", "enum": ["2013", "2017", "2021", "2025"] },
+        "status": { "type": "string", "enum": ["mitigated", "in_progress", "non_compliant", "not_applicable"] },
+        "assignee": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "targetDate": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "systemId", "categoryShortCode", "cycle", "status", "assignee", "targetDate", "notes", "updatedAt"]
+    },
+    "AuditReportFinding": {
+      "title": "AuditReportFinding",
+      "description": "Post-report security finding requiring remediation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "enum": ["sentinel-default"] },
+        "reportTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "reportSource": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "reportedDate": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "systemId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "owaspId": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "severity": { "type": "string", "enum": ["Critical", "High", "Medium", "Low"] },
+        "status": { "type": "string", "enum": ["Open", "In Remediation", "Verified"] },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "mitigationPlan": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "owner": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "dueDate": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "reportTitle", "reportSource", "reportedDate", "systemId", "owaspId", "severity", "status", "summary", "mitigationPlan", "owner", "dueDate", "updatedAt"]
+    },
+    "ControlChecklistState": {
+      "title": "ControlChecklistState",
+      "description": "Completed mitigation control IDs per OWASP category.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "enum": ["sentinel-default"] },
+        "categoryId": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "completedIds": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "categoryId", "completedIds", "updatedAt"]
+    },
+    "NextTarget": {
+      "title": "NextTarget",
+      "description": "Upcoming OWASP compliance and vulnerability mitigation target milestone.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "enum": ["sentinel-default"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "owaspRef": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "targetCycle": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "targetScore": { "type": "number" },
+        "currentScore": { "type": "number" },
+        "dueDate": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "owner": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "status": { "type": "string", "enum": ["Planned", "In Progress", "Achieved"] },
+        "description": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "title", "owaspRef", "targetCycle", "targetScore", "currentScore", "dueDate", "owner", "status", "description", "updatedAt"]
+    },
+    "MobileDevice": {
+      "title": "MobileDevice",
+      "description": "Registered Android testing device paired with Sentinel OWASP.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "model": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "androidVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "connectionMethod": { "type": "string", "enum": ["browser_qr", "adb_bridge"] },
+        "status": { "type": "string", "enum": ["paired", "connected", "disconnected", "revoked"] },
+        "permissionGranted": { "type": "boolean" },
+        "lastActiveAt": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "deviceName", "model", "androidVersion", "connectionMethod", "status", "permissionGranted", "lastActiveAt", "createdAt", "updatedAt"]
+    },
+    "MobileActivityLog": {
+      "title": "MobileActivityLog",
+      "description": "Immutable activity log entry for Android device pairing and testing events.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "details": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "deviceId", "action", "details", "createdAt"]
+    },
+    "ApkAssessmentReport": {
+      "title": "ApkAssessmentReport",
+      "description": "Private OWASP MASVS/MASTG static APK analysis summary.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "sha256": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "packageName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "versionName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "permissionsCount": { "type": "number" },
+        "dangerousPermissionsCount": { "type": "number" },
+        "debuggable": { "type": "boolean" },
+        "allowBackup": { "type": "boolean" },
+        "usesCleartextTraffic": { "type": "boolean" },
+        "masvsSummary": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "fileName", "sha256", "packageName", "versionName", "permissionsCount", "dangerousPermissionsCount", "debuggable", "allowBackup", "usesCleartextTraffic", "masvsSummary", "createdAt"]
+    },
+    "NetworkEvidence": {
+      "title": "NetworkEvidence",
+      "description": "Private authorized mobile network inspection or capture analysis record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["tls_header", "har_capture", "burp_import"] },
+        "targetHost": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "statusCode": { "type": "number" },
+        "tlsProtocol": { "type": "string", "maxLength": 40 },
+        "issueCount": { "type": "number" },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "kind", "targetHost", "statusCode", "tlsProtocol", "issueCount", "summary", "createdAt"]
+    },
+    "VerifiedAsset": {
+      "title": "VerifiedAsset",
+      "description": "Admin-approved domain scope authorized for mobile network inspection.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "enum": ["sentinel-default"] },
+        "hostname": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "environment": { "type": "string", "enum": ["Production", "Staging", "Sandbox"] },
+        "owner": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "authorizedBy": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "hostname", "environment", "owner", "authorizedBy", "updatedAt"]
+    },
+    "SecurityAuditLog": {
+      "title": "SecurityAuditLog",
+      "description": "Immutable security action audit trail.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "resource": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "outcome": { "type": "string", "enum": ["allowed", "blocked"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "actorEmail", "action", "resource", "outcome", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Registered user profiles with strict owner/admin PII isolation."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Authoritative admin role markers."
+    },
+    "/systems/{systemId}": {
+      "schema": { "$ref": "#/entities/MonitoredSystem" },
+      "description": "Enterprise systems monitored for OWASP Top 10 compliance (admin-only writes)."
+    },
+    "/assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/SystemAssessment" },
+      "description": "System compliance matrix entries (admin-only writes)."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/AuditReportFinding" },
+      "description": "Post-report audit findings and mitigation plans (admin-only writes)."
+    },
+    "/controls/{categoryId}": {
+      "schema": { "$ref": "#/entities/ControlChecklistState" },
+      "description": "Mitigation checklist progress per OWASP category (admin-only writes)."
+    },
+    "/targets/{targetId}": {
+      "schema": { "$ref": "#/entities/NextTarget" },
+      "description": "Next target milestones for compliance and 2029 readiness (admin-only writes)."
+    },
+    "/mobile_devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/MobileDevice" },
+      "description": "Owner-scoped Android devices paired with Mobile Security Lab."
+    },
+    "/mobile_logs/{logId}": {
+      "schema": { "$ref": "#/entities/MobileActivityLog" },
+      "description": "Immutable owner-scoped Android device activity logs."
+    },
+    "/apk_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ApkAssessmentReport" },
+      "description": "Private owner-scoped static APK OWASP MASVS assessment reports."
+    },
+    "/network_evidence/{evidenceId}": {
+      "schema": { "$ref": "#/entities/NetworkEvidence" },
+      "description": "Private owner-scoped mobile network inspection and capture evidence."
+    },
+    "/verified_assets/{assetId}": {
+      "schema": { "$ref": "#/entities/VerifiedAsset" },
+      "description": "Admin-approved domains authorized for active header/TLS inspection."
+    },
+    "/security_audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/SecurityAuditLog" },
+      "description": "Immutable security audit log records."
+    }
+  }
+}

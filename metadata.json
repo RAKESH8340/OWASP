@@ -1,0 +1,6 @@
+{
+  "name": "Sentinel OWASP",
+  "description": "Enterprise OWASP Top 10 compliance and vulnerability mitigation dashboard tracking 4-year cycle shifts (2013–2025) and post-report remediation across all systems.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

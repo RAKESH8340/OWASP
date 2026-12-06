@@ -1,0 +1,453 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== GLOBAL HELPERS ====================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCategoryDocId(id) {
+      return id is string && id.size() >= 4 && id.size() <= 20 && id.matches('^[A-Z0-9:]+$');
+    }
+
+    function isBootstrappedAdminEmail() {
+      return isVerified() && request.auth.token.email == 'rk8473791@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdminEmail()
+        || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // ==================== ENTITY VALIDATION BLUEPRINTS ====================
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'department', 'jobTitle', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'department', 'jobTitle', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 80
+        && data.jobTitle is string && data.jobTitle.size() >= 1 && data.jobTitle.size() <= 80
+        && data.role in ['admin', 'user']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMarker(data) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSystem(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'name', 'owner', 'environment', 'criticality', 'lastAuditDate', 'repoOrEndpoint', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'name', 'owner', 'environment', 'criticality', 'lastAuditDate', 'repoOrEndpoint', 'updatedAt'])
+        && isValidId(data.id)
+        && data.workspaceId == 'sentinel-default'
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.owner is string && data.owner.size() >= 1 && data.owner.size() <= 100
+        && data.environment in ['Production', 'Staging', 'Internal']
+        && data.criticality in ['Tier 1', 'Tier 2', 'Tier 3']
+        && data.lastAuditDate is string && data.lastAuditDate.size() >= 4 && data.lastAuditDate.size() <= 32
+        && data.repoOrEndpoint is string && data.repoOrEndpoint.size() >= 1 && data.repoOrEndpoint.size() <= 160
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAssessment(data) {
+      return data.keys().hasAll(['workspaceId', 'systemId', 'categoryShortCode', 'cycle', 'status', 'assignee', 'targetDate', 'notes', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'systemId', 'categoryShortCode', 'cycle', 'status', 'assignee', 'targetDate', 'notes', 'updatedAt'])
+        && data.workspaceId == 'sentinel-default'
+        && isValidId(data.systemId)
+        && data.categoryShortCode is string && data.categoryShortCode.size() >= 2 && data.categoryShortCode.size() <= 10
+        && data.cycle in ['2013', '2017', '2021', '2025']
+        && data.status in ['mitigated', 'in_progress', 'non_compliant', 'not_applicable']
+        && data.assignee is string && data.assignee.size() >= 1 && data.assignee.size() <= 100
+        && data.targetDate is string && data.targetDate.size() >= 1 && data.targetDate.size() <= 32
+        && data.notes is string && data.notes.size() <= 500
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'reportTitle', 'reportSource', 'reportedDate', 'systemId', 'owaspId', 'severity', 'status', 'summary', 'mitigationPlan', 'owner', 'dueDate', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'reportTitle', 'reportSource', 'reportedDate', 'systemId', 'owaspId', 'severity', 'status', 'summary', 'mitigationPlan', 'owner', 'dueDate', 'updatedAt'])
+        && isValidId(data.id)
+        && data.workspaceId == 'sentinel-default'
+        && data.reportTitle is string && data.reportTitle.size() >= 1 && data.reportTitle.size() <= 160
+        && data.reportSource is string && data.reportSource.size() >= 1 && data.reportSource.size() <= 80
+        && data.reportedDate is string && data.reportedDate.size() >= 4 && data.reportedDate.size() <= 32
+        && isValidId(data.systemId)
+        && data.owaspId is string && data.owaspId.size() >= 4 && data.owaspId.size() <= 20
+        && data.severity in ['Critical', 'High', 'Medium', 'Low']
+        && data.status in ['Open', 'In Remediation', 'Verified']
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000
+        && data.mitigationPlan is string && data.mitigationPlan.size() >= 1 && data.mitigationPlan.size() <= 1000
+        && data.owner is string && data.owner.size() >= 1 && data.owner.size() <= 100
+        && data.dueDate is string && data.dueDate.size() >= 4 && data.dueDate.size() <= 32
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidControlDoc(data) {
+      return data.keys().hasAll(['workspaceId', 'categoryId', 'completedIds', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'categoryId', 'completedIds', 'updatedAt'])
+        && data.workspaceId == 'sentinel-default'
+        && isValidCategoryDocId(data.categoryId)
+        && data.completedIds is list && data.completedIds.size() <= 20
+        && (data.completedIds.size() == 0 || data.completedIds[0] is string)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTarget(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'title', 'owaspRef', 'targetCycle', 'targetScore', 'currentScore', 'dueDate', 'owner', 'status', 'description', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'title', 'owaspRef', 'targetCycle', 'targetScore', 'currentScore', 'dueDate', 'owner', 'status', 'description', 'updatedAt'])
+        && isValidId(data.id)
+        && data.workspaceId == 'sentinel-default'
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.owaspRef is string && data.owaspRef.size() >= 2 && data.owaspRef.size() <= 32
+        && data.targetCycle is string && data.targetCycle.size() >= 4 && data.targetCycle.size() <= 20
+        && data.targetScore is number && data.targetScore >= 0 && data.targetScore <= 100
+        && data.currentScore is number && data.currentScore >= 0 && data.currentScore <= 100
+        && data.dueDate is string && data.dueDate.size() >= 4 && data.dueDate.size() <= 32
+        && data.owner is string && data.owner.size() >= 1 && data.owner.size() <= 100
+        && data.status in ['Planned', 'In Progress', 'Achieved']
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 600
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMobileDevice(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'deviceName', 'model', 'androidVersion', 'connectionMethod', 'status', 'permissionGranted', 'lastActiveAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'deviceName', 'model', 'androidVersion', 'connectionMethod', 'status', 'permissionGranted', 'lastActiveAt', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 80
+        && data.model is string && data.model.size() >= 1 && data.model.size() <= 80
+        && data.androidVersion is string && data.androidVersion.size() >= 1 && data.androidVersion.size() <= 32
+        && data.connectionMethod in ['browser_qr', 'adb_bridge']
+        && data.status in ['paired', 'connected', 'disconnected', 'revoked']
+        && data.permissionGranted is bool
+        && data.lastActiveAt is string && data.lastActiveAt.size() >= 4 && data.lastActiveAt.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMobileLog(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'deviceId', 'action', 'details', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'deviceId', 'action', 'details', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.deviceId)
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 80
+        && data.details is string && data.details.size() >= 1 && data.details.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidApkReport(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'fileName', 'sha256', 'packageName', 'versionName', 'permissionsCount', 'dangerousPermissionsCount', 'debuggable', 'allowBackup', 'usesCleartextTraffic', 'masvsSummary', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'fileName', 'sha256', 'packageName', 'versionName', 'permissionsCount', 'dangerousPermissionsCount', 'debuggable', 'allowBackup', 'usesCleartextTraffic', 'masvsSummary', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 160
+        && data.sha256 is string && data.sha256.size() == 64
+        && data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 160
+        && data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 80
+        && data.permissionsCount is number && data.permissionsCount >= 0 && data.permissionsCount <= 1000
+        && data.dangerousPermissionsCount is number && data.dangerousPermissionsCount >= 0 && data.dangerousPermissionsCount <= 1000
+        && data.debuggable is bool
+        && data.allowBackup is bool
+        && data.usesCleartextTraffic is bool
+        && data.masvsSummary is string && data.masvsSummary.size() >= 1 && data.masvsSummary.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNetworkEvidence(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'kind', 'targetHost', 'statusCode', 'tlsProtocol', 'issueCount', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'kind', 'targetHost', 'statusCode', 'tlsProtocol', 'issueCount', 'summary', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.kind in ['tls_header', 'har_capture', 'burp_import']
+        && data.targetHost is string && data.targetHost.size() >= 1 && data.targetHost.size() <= 160
+        && data.statusCode is number && data.statusCode >= 0 && data.statusCode <= 999
+        && data.tlsProtocol is string && data.tlsProtocol.size() <= 40
+        && data.issueCount is number && data.issueCount >= 0 && data.issueCount <= 10000
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidVerifiedAsset(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'hostname', 'environment', 'owner', 'authorizedBy', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'hostname', 'environment', 'owner', 'authorizedBy', 'updatedAt'])
+        && isValidId(data.id)
+        && data.workspaceId == 'sentinel-default'
+        && data.hostname is string && data.hostname.size() >= 3 && data.hostname.size() <= 160
+        && data.environment in ['Production', 'Staging', 'Sandbox']
+        && data.owner is string && data.owner.size() >= 1 && data.owner.size() <= 100
+        && data.authorizedBy is string && data.authorizedBy.size() >= 1 && data.authorizedBy.size() <= 100
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'actorUid', 'actorEmail', 'action', 'resource', 'outcome', 'createdAt'])
+        && data.keys().hasOnly(['id', 'actorUid', 'actorEmail', 'action', 'resource', 'outcome', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.actorUid)
+        && data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 120
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 80
+        && data.resource is string && data.resource.size() >= 1 && data.resource.size() <= 160
+        && data.outcome in ['allowed', 'blocked']
+        && data.createdAt is timestamp;
+    }
+
+    // ==================== COLLECTION RULES ====================
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().uid == userId
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'user' || isBootstrappedAdminEmail());
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'department', 'jobTitle', 'updatedAt']))
+          ||
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'jobTitle', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isValidAdminMarker(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && (isAdmin() || (isOwner(userId) && isBootstrappedAdminEmail()));
+      allow update: if false;
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    match /systems/{systemId} {
+      allow get: if isValidId(systemId) && isVerified();
+      allow list: if isVerified() && existing().workspaceId == 'sentinel-default';
+      allow create: if isValidId(systemId)
+        && isAdmin()
+        && isValidSystem(incoming())
+        && incoming().id == systemId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(systemId)
+        && isAdmin()
+        && isValidSystem(incoming())
+        && incoming().id == existing().id
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'owner', 'environment', 'criticality', 'lastAuditDate', 'repoOrEndpoint', 'updatedAt']);
+      allow delete: if isValidId(systemId) && isAdmin();
+    }
+
+    match /assessments/{assessmentId} {
+      allow get: if isValidId(assessmentId) && isVerified();
+      allow list: if isVerified() && existing().workspaceId == 'sentinel-default';
+      allow create: if isValidId(assessmentId)
+        && isAdmin()
+        && isValidAssessment(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(assessmentId)
+        && isAdmin()
+        && isValidAssessment(incoming())
+        && incoming().systemId == existing().systemId
+        && incoming().categoryShortCode == existing().categoryShortCode
+        && incoming().cycle == existing().cycle
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignee', 'targetDate', 'notes', 'updatedAt']);
+      allow delete: if isValidId(assessmentId) && isAdmin();
+    }
+
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isVerified();
+      allow list: if isVerified() && existing().workspaceId == 'sentinel-default';
+      allow create: if isValidId(reportId)
+        && isAdmin()
+        && isValidReport(incoming())
+        && incoming().id == reportId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(reportId)
+        && isAdmin()
+        && isValidReport(incoming())
+        && incoming().id == existing().id
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'mitigationPlan', 'owner', 'dueDate', 'severity', 'updatedAt']);
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    match /controls/{categoryId} {
+      allow get: if isValidCategoryDocId(categoryId) && isVerified();
+      allow list: if isVerified() && existing().workspaceId == 'sentinel-default';
+      allow create: if isValidCategoryDocId(categoryId)
+        && isAdmin()
+        && isValidControlDoc(incoming())
+        && incoming().categoryId == categoryId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidCategoryDocId(categoryId)
+        && isAdmin()
+        && isValidControlDoc(incoming())
+        && incoming().categoryId == existing().categoryId
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['completedIds', 'updatedAt']);
+      allow delete: if isValidCategoryDocId(categoryId) && isAdmin();
+    }
+
+    match /targets/{targetId} {
+      allow get: if isValidId(targetId) && isVerified();
+      allow list: if isVerified() && existing().workspaceId == 'sentinel-default';
+      allow create: if isValidId(targetId)
+        && isAdmin()
+        && isValidTarget(incoming())
+        && incoming().id == targetId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(targetId)
+        && isAdmin()
+        && isValidTarget(incoming())
+        && incoming().id == existing().id
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'owaspRef', 'targetCycle', 'targetScore', 'currentScore', 'dueDate', 'owner', 'status', 'description', 'updatedAt']);
+      allow delete: if isValidId(targetId) && isAdmin();
+    }
+
+    match /mobile_devices/{deviceId} {
+      allow get: if isValidId(deviceId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(deviceId)
+        && isVerified()
+        && isValidMobileDevice(incoming())
+        && incoming().id == deviceId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(deviceId)
+        && isVerified()
+        && isValidMobileDevice(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isOwner(existing().ownerId) || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['deviceName', 'model', 'androidVersion', 'connectionMethod', 'status', 'permissionGranted', 'lastActiveAt', 'updatedAt']);
+      allow delete: if isValidId(deviceId) && isVerified() && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /mobile_logs/{logId} {
+      allow get: if isValidId(logId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId)
+        && isVerified()
+        && isValidMobileLog(incoming())
+        && incoming().id == logId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(logId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /apk_reports/{reportId} {
+      allow get: if isValidId(reportId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reportId)
+        && isVerified()
+        && isValidApkReport(incoming())
+        && incoming().id == reportId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(reportId) && isVerified() && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /network_evidence/{evidenceId} {
+      allow get: if isValidId(evidenceId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(evidenceId)
+        && isVerified()
+        && isValidNetworkEvidence(incoming())
+        && incoming().id == evidenceId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(evidenceId) && isVerified() && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /verified_assets/{assetId} {
+      allow get: if isValidId(assetId) && isVerified();
+      allow list: if isVerified() && existing().workspaceId == 'sentinel-default';
+      allow create: if isValidId(assetId)
+        && isAdmin()
+        && isValidVerifiedAsset(incoming())
+        && incoming().id == assetId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(assetId)
+        && isAdmin()
+        && isValidVerifiedAsset(incoming())
+        && incoming().id == existing().id
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['hostname', 'environment', 'owner', 'authorizedBy', 'updatedAt']);
+      allow delete: if isValidId(assetId) && isAdmin();
+    }
+
+    match /security_audit_logs/{logId} {
+      allow get: if isValidId(logId) && isVerified() && (existing().actorUid == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().actorUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId)
+        && isVerified()
+        && isValidAuditLog(incoming())
+        && incoming().id == logId
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isVerified() && existing().actorUid == request.auth.uid;
+    }
+  }
+}
